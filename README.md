@@ -48,4 +48,4 @@
 
 ## 致谢
 
-本页面由豆包工作任务的 Kimi K3.2 Flash 开发。
+本页面由 **neurotracee**（GitHub 用户名）提出想法、跟进反馈与验收，由豆包工作任务的 Kimi K3.2 Flash 负责开发落实。
