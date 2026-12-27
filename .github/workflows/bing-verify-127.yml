@@ -1,0 +1,28 @@
+name: bing-verify-127
+
+on:
+  push:
+    paths:
+      - '.github/workflows/bing-verify-127.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 下载网页并校验
+        run: |
+          curl -fsSL "https://aka.doubaocdn.com/s/DxxpWK7KZr" -o index.html
+          grep -q 'msvalidate.01' index.html
+          grep -q 'rel="canonical"' index.html
+          grep -q '创建于 2026年12月27日（北京时间）' index.html
+      - name: 提交
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git diff --cached --quiet || git commit -m "加入必应站长平台站点验证标记"
+          git push
