@@ -1,0 +1,34 @@
+name: a11y-127
+
+on:
+  push:
+    paths:
+      - '.github/workflows/a11y-127.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 下载网页并校验
+        run: |
+          curl -fsSL "https://aka.doubaocdn.com/s/UeaOiXMV8K" -o index.html
+          grep -q 'rel="canonical"' index.html
+          grep -q '创建于 2026年12月27日（北京时间）' index.html
+          python3 - <<'PY'
+          import re
+          s=open('index.html',encoding='utf-8').read()
+          bad=[t for t in re.findall(r'<svg\b[^>]*>',s) if 'aria-label' not in t and 'aria-hidden' not in t]
+          assert not bad, len(bad)
+          print('svg all labeled')
+          PY
+      - name: 提交
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git diff --cached --quiet || git commit -m "给装饰性 SVG 补 aria-hidden 无障碍标记（v1.2.1.7）"
+          git push
