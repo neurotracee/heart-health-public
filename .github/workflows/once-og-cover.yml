@@ -1,0 +1,87 @@
+name: once-og-cover
+
+on:
+  push:
+    paths:
+      - '.github/workflows/once-og-cover.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install CJK fonts
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+
+      - name: Patch meta, render cover
+        run: |
+          python3 - <<'PY'
+          import pathlib
+
+          p = pathlib.Path('index.html')
+          d = p.read_text(encoding='utf-8')
+
+          tw = '<meta name="twitter:card" content="summary">'
+          assert d.count(tw) == 1, f'twitter card count={d.count(tw)}'
+          ALT = '冠心病和心梗的差别：一个血管慢慢变窄，一个斑块破裂后血栓突然堵死'
+          IMG = 'https://neurotracee.github.io/heart-health-public/og-cover.jpg'
+          block = f'''<meta property="og:image" content="{IMG}">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{ALT}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="{IMG}">
+<meta name="twitter:image:alt" content="{ALT}">'''
+          d = d.replace(tw, block)
+
+          old = '"dateModified": "2026-12-27",'
+          assert d.count(old) == 1, 'dateModified not found'
+          d = d.replace(old, '"dateModified": "2026-12-29",\n  "image": "%s",' % IMG)
+
+          p.write_text(d, encoding='utf-8')
+
+          sm = pathlib.Path('sitemap.xml')
+          s = sm.read_text(encoding='utf-8')
+          s = s.replace('<lastmod>2026-12-27</lastmod>', '<lastmod>2026-12-29</lastmod>')
+          sm.write_text(s, encoding='utf-8')
+
+          b = d.replace('</head>', '<style>.topbar{display:none!important}.hero{padding-top:26px!important}html{zoom:.78}</style></head>')
+          pathlib.Path('.ogbuild.html').write_text(b, encoding='utf-8')
+          print('patched ok, bytes', len(d))
+          PY
+
+      - name: Screenshot
+        run: |
+          google-chrome --headless=new --no-sandbox --disable-gpu --hide-scrollbars --force-device-scale-factor=1 --window-size=1200,630 --virtual-time-budget=6000 --screenshot=og-cover.png "file://$PWD/.ogbuild.html"
+          pip install --quiet pillow
+          python3 - <<'PY'
+          from PIL import Image
+          im = Image.open('og-cover.png').convert('RGB')
+          print('shot size', im.size)
+          if im.size != (1200, 630):
+              canvas = Image.new('RGB', (1200, 630), (245, 243, 236))
+              im2 = im.crop((0, 0, min(im.width, 1200), min(im.height, 630)))
+              canvas.paste(im2, (0, 0))
+              im = canvas
+          im.save('og-cover.jpg', 'JPEG', quality=90, optimize=True, progressive=True)
+          print('jpg ok')
+          PY
+
+      - name: Commit and clean up
+        run: |
+          rm -f .ogbuild.html og-cover.png
+          git rm -q .github/workflows/once-og-cover.yml
+          git config user.name "neurotracee"
+          git config user.email "154403881+neurotracee@users.noreply.github.com"
+          git add -A
+          git commit -m "补 og-cover.jpg（1200×630 首屏实拍）与 OG/Twitter 大图标签，sitemap lastmod 更新至 2026-12-29"
+          git push
+          curl -s -o /dev/null -w "indexnow=%{http_code}\n" -X POST -H "Content-Type: application/json; charset=utf-8" -d '{"host":"neurotracee.github.io","key":"47168e788560dcc1f89ed963165b6b02","keyLocation":"https://neurotracee.github.io/heart-health-public/47168e788560dcc1f89ed963165b6b02.txt","urlList":["https://neurotracee.github.io/heart-health-public/"]}' https://api.indexnow.org/indexnow
